@@ -11,8 +11,8 @@
  * Sealed runs are never modified.
  */
 
-import { readFileSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { readFileSync, realpathSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EvalError, toStructuredFailure } from "../src/core/types.ts";
 import { resolveRepositoryUrl } from "../src/core/report-links.ts";
@@ -138,9 +138,27 @@ function readPackageRepository(): string | undefined {
   return typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url;
 }
 
+/** Real path of `path`, or of its nearest existing ancestor with the missing suffix restored. */
+function existingRealpath(path: string): string {
+  const absolute = resolve(path);
+  const missing: string[] = [];
+  let current = absolute;
+  for (;;) {
+    try {
+      const real = realpathSync(current);
+      return missing.length === 0 ? real : join(real, ...missing);
+    } catch {
+      const parent = dirname(current);
+      if (parent === current) return absolute;
+      missing.unshift(basename(current));
+      current = parent;
+    }
+  }
+}
+
 function display(path: string): string {
-  const rel = relative(REPO_ROOT, path);
-  return rel.startsWith("..") ? path : rel;
+  const rel = relative(existingRealpath(REPO_ROOT), existingRealpath(path));
+  return rel === "" || isAbsolute(rel) || rel.startsWith("..") ? path : rel;
 }
 
 async function runFolderMode(args: Args, repoUrl: string): Promise<number> {

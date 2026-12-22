@@ -485,6 +485,7 @@ describe("export.ts success paths (spawned, temp repo copy)", () => {
     const b = await seal({ runsRoot, target: ARGON });
     const both = ["--receipt", a.receiptPath, "--receipt", b.receiptPath];
     const file = join(runsRoot, `EVALS-${a.runId}+${b.runId}.md`);
+    const shown = `eval-cases/network-config-01/runs/EVALS-${a.runId}+${b.runId}.md`;
 
     // Absent file: --check exits 1 and says missing; nothing is created.
     const missing = exportCli(root, [...both, "--check"]);
@@ -495,12 +496,12 @@ describe("export.ts success paths (spawned, temp repo copy)", () => {
     // Write.
     const written = exportCli(root, both);
     expect(written.status, written.stderr).toBe(0);
-    expect(written.stdout).toContain(`wrote ${file}`);
+    expect(written.stdout).toContain(`wrote ${shown}`);
     const original = await readFile(file, "utf8");
     expect(original).toContain("Google Gemini 4 Argon");
     const fresh = exportCli(root, [...both, "--check"]);
     expect(fresh.status, fresh.stdout).toBe(0);
-    expect(fresh.stdout).toContain(`ok     ${file}`);
+    expect(fresh.stdout).toContain(`ok     ${shown}`);
 
     // Per-run exports so that `--all` has nothing else to complain about.
     for (const run of [a, b]) expect(exportCli(root, ["--receipt", run.receiptPath]).status).toBe(0);
